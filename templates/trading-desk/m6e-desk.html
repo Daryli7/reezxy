@@ -152,73 +152,73 @@ var DESK = {
   symbol: "M6E",
   name: "Micro EUR/USD futures · Dec '26 (M6EZ6)",
   venue: "CME · Globex",
-  headline: { tone: "bear", text: "▼ Four straight down days after hot CPI: −202 ticks to a 1.1033 low. Both breakdown shorts worked, and the 1.1054 short is open into the weekend" }, // tone: bull | bear | neutral
-  price: "1.1037",
-  change: { dir: "down", text: "−0.0120 (−1.08%) on the week · Friday −32 ticks" },            // dir: up | down
-  status: { live: false, text: "Closed for the weekend · reopens Sun 6:00 PM ET" },
+  headline: { tone: "bear", text: "▼ New low at 1.0859 after strong US data. The plan's last three breakdown shorts all reached TP1, and the record is positive. The Dec contract expires Dec 14" }, // tone: bull | bear | neutral
+  price: "1.0869",
+  change: { dir: "down", text: "−0.0026 (−0.24%) today · −155 pips since Nov 16" },            // dir: up | down
+  status: { live: true, text: "NY PM session · roll to March by about Dec 9" },
   stats: [
-    ["Fri open","1.1069"],["Fri high","1.1086"],["Fri low","1.1033"],["Week chg","−120 ticks"],
-    ["52-wk low","1.1033"],["ATR (14)","74 ticks"],["ADX","34.8"]
+    ["Open","1.0891"],["High","1.0932"],["Low","1.0859"],["PDH / PDL","1.0947 / 1.0870"],
+    ["Since Nov 16","−155 pips"],["ATR (14)","68 pips"],["ADX","43.0"]
   ],
 
-  levelsDesc: "From M6E Dec '26 daily bars (1 month) and the 4-hour tape for Nov 9–13",
+  levelsDesc: "Dec 1 session levels (New York time) and the daily structure",
   // kind: r (resistance) | s (support) | p (pivot) | c (current price) — list top to bottom
   levels: [
-    { kind:"r", price:"1.1119–1.1124", tag:"Resistance · broken low", label:"The old 52-week low, broken Wednesday. A daily close back above it means the breakdown failed" },
-    { kind:"r", price:"1.1081–1.1086", tag:"Resistance", label:"Friday's PPI-pop high and Thursday's Asia lows. A daily close above 1.1086 cancels the next short" },
-    { kind:"r", price:"1.1049–1.1056", tag:"Resistance", label:"Friday afternoon's highs and the 1.1054 break point. The next short's stop is at 1.1055" },
-    { kind:"c", price:"1.1037", tag:"Last print", label:"Friday's close, 4 ticks off the low" },
-    { kind:"s", price:"1.1033", tag:"Support · 52-wk low", label:"Friday's low. The trigger for next week's setup" },
-    { kind:"s", price:"1.1000–1.1015", tag:"Support · round number", label:"The 1.10 big figure. The open short's T1 is 1.1015" },
-    { kind:"s", price:"1.0959–1.0989", tag:"Measured targets", label:"T1 and T2 for next week's breakdown. Nothing has traded here in over a year" }
+    { kind:"r", price:"1.0989–1.1001", tag:"Resistance · major", label:"The Nov 24–25 bounce highs, the last lower high on the daily chart" },
+    { kind:"r", price:"1.0947", tag:"Resistance · PDH", label:"Monday's high" },
+    { kind:"r", price:"1.0926–1.0932", tag:"Resistance", label:"London high and the 5:30 AM day high, made after soft euro-area inflation" },
+    { kind:"r", price:"1.0888–1.0903", tag:"Resistance", label:"Asia high and the bounce after 10 AM. A 1H close above 1.0888 cancels Plan A" },
+    { kind:"r", price:"1.0870–1.0876", tag:"Resistance · broken PDL", label:"Monday's low, broken at 10 AM on ISM and JOLTS. Plan A's stop is 1.0876" },
+    { kind:"c", price:"1.0869", tag:"Last print", label:"Inside the 1.0862–1.0872 range that has held since 11:30 AM" },
+    { kind:"s", price:"1.0859", tag:"Support · new low", label:"Today's 10 AM low. Plan A's sell stop sits 3 pips under it" },
+    { kind:"s", price:"1.0800–1.0803", tag:"Support · big figure", label:"Untested. Plan A's TP3 is just above it" }
   ],
 
-  setupsDesc: "Since Oct 1, breakdown sell stops are 5 wins from 8 trades (+$131.25). Fades and longs are 0 for 5 (−$167.50). All 13 closed trades come to −$36.25 before commissions. The plan runs one position at a time: the open short and next week's entry are the same trade, the second one for an account that's flat. 1 tick = $1.25.",
+  setupsDesc: "Since Oct 1, breakdown sell stops are 7 wins from 10 trades (+$205.00). Fades and longs are 0 for 5. All 15 closed trades come to +$37.50 before commissions. The 1.1054 short (+$48.75) and the Nov 16 Plan A (+$25.00) both reached TP1. Pick one plan, not both, and don't hold into Friday's 8:30 AM payrolls without a breakeven stop. Taken on 5m. 1 pip = $1.25.",
   // side: long | short ; state: ARMED | LIMIT | TRIGGERED | STOPPED OUT | TARGET HIT (any text)
   setups: [
-    { name:"Friday-low breakdown short", side:"short", state:"PLAN", entry:"1.1028", stop:"1.1055", t1:"1.0989", t2:"1.0959",
-      note:"Sell stop 5 ticks under Friday's 1.1033 low. The stop is above Friday afternoon's 1.1033–1.1049 range. The 1.1000 big figure is 28 ticks under the entry. Readings are stretched (Stoch K 3.7, CCI −228), so a bounce first is a real risk. Place it after Sunday's open settles. Cancel if a day closes above 1.1086. Risk 27 ticks ($33.75) · R:R 1.4 / 2.6" },
-    { name:"Open: new-low short", side:"short", state:"OPEN · +17 TICKS", entry:"1.1054", stop:"1.1081", t1:"1.1015", t2:"1.0985",
-      note:"Triggered Friday between 10 and 10:30 AM ET, after PPI. The highest price since entry is 1.1056. Open over the weekend at +17 ticks (+$21.25 if resting). T1 is 22 ticks away and the stop 44. A Sunday gap can skip past either" },
-    { name:"Closed: 52-week-low short", side:"short", state:"T1 + T2 HIT", entry:"1.1119", stop:"1.1146", t1:"1.1080", t2:"1.1050",
-      note:"Triggered Wednesday between 8 and 9 AM ET. T1 hit Thursday, T2 Friday. +$48.75 at T1 (+$86.25 at T2) if resting. The highest price after entry was 1.1120" }
+    { name:"Plan A: day-low breakdown short", side:"short", state:"PLAN · MAIN", entry:"1.0856", stop:"1.0876", t1:"1.0836", t2:"1.0823",
+      note:"Sell stop 3 pips under today's 1.0859 low, with the stop above the NY PM range. TP3 is 1.0803. Good through Wednesday's close. Cancel on a 1H close above 1.0888. Risk 20 pips ($25) · R 1.0 / 1.7 / 2.7" },
+    { name:"Plan B: 1.0859 sweep-reclaim long", side:"long", state:"PLAN · ALT", entry:"1.0874", stop:"1.0852", t1:"1.0888", t2:"1.0903",
+      note:"Only after a sweep under 1.0859 and a 5m close back above 1.0872. Skip it if the sweep goes below 1.0855. TP3 is 1.0926. Counter-trend, and longs are 0 for 2 in the record. Risk 22 pips ($27.50) · R 0.6 / 1.3 / 2.4" },
+    { name:"Closed: Nov 16 Plan A", side:"short", state:"TP1 HIT", entry:"1.1012", stop:"1.1032", t1:"1.0992", t2:"1.0979",
+      note:"Triggered 10:50 AM Nov 16, TP1 at 8:30 AM Nov 17: +$25.00 if resting. TP2 was missed by a pip, and a runner would have been stopped at noon" }
   ],
 
   chart: {
     title: "21-session range",
-    desc: "M6E Dec '26 daily high/low band with close, Oct 16 – Nov 13",
+    desc: "M6E Dec '26 daily high/low band with close, Nov 2 – Dec 1 (today live)",
     decimals: 4,           // 2 for stocks, 0 for index futures, 4 for FX futures
     labelEvery: 3,
     bars: [                // oldest → newest; add live:true on an in-progress bar
-      {d:"Oct 16",h:1.1296,l:1.1235,c:1.1260},
-      {d:"Oct 19",h:1.1261,l:1.1213,c:1.1238},{d:"Oct 20",h:1.1287,l:1.1230,c:1.1262},{d:"Oct 21",h:1.1266,l:1.1239,c:1.1249},
-      {d:"Oct 22",h:1.1279,l:1.1212,c:1.1243},{d:"Oct 23",h:1.1250,l:1.1208,c:1.1216},{d:"Oct 26",h:1.1249,l:1.1196,c:1.1206},
-      {d:"Oct 27",h:1.1199,l:1.1144,c:1.1157},{d:"Oct 28",h:1.1190,l:1.1134,c:1.1174},{d:"Oct 29",h:1.1205,l:1.1124,c:1.1182},
-      {d:"Oct 30",h:1.1235,l:1.1156,c:1.1186},{d:"Nov 2",h:1.1256,l:1.1174,c:1.1213},{d:"Nov 3",h:1.1225,l:1.1193,c:1.1209},
-      {d:"Nov 4",h:1.1292,l:1.1205,c:1.1241},{d:"Nov 5",h:1.1285,l:1.1221,c:1.1241},{d:"Nov 6",h:1.1251,l:1.1148,c:1.1157},
-      {d:"Nov 9",h:1.1241,l:1.1157,c:1.1239},{d:"Nov 10",h:1.1267,l:1.1161,c:1.1181},{d:"Nov 11",h:1.1187,l:1.1097,c:1.1107},
-      {d:"Nov 12",h:1.1117,l:1.1059,c:1.1069},{d:"Nov 13",h:1.1086,l:1.1033,c:1.1037}
+      {d:"Nov 2",h:1.1256,l:1.1174,c:1.1213},{d:"Nov 3",h:1.1225,l:1.1193,c:1.1209},{d:"Nov 4",h:1.1292,l:1.1205,c:1.1241},
+      {d:"Nov 5",h:1.1285,l:1.1221,c:1.1241},{d:"Nov 6",h:1.1251,l:1.1148,c:1.1157},{d:"Nov 9",h:1.1241,l:1.1157,c:1.1239},
+      {d:"Nov 10",h:1.1267,l:1.1161,c:1.1181},{d:"Nov 11",h:1.1187,l:1.1097,c:1.1107},{d:"Nov 12",h:1.1117,l:1.1059,c:1.1069},
+      {d:"Nov 13",h:1.1086,l:1.1033,c:1.1037},{d:"Nov 16",h:1.1043,l:1.1004,c:1.1016},{d:"Nov 17",h:1.1035,l:1.0980,c:1.1020},
+      {d:"Nov 18",h:1.1012,l:1.0965,c:1.0977},{d:"Nov 19",h:1.1021,l:1.0966,c:1.0985},{d:"Nov 20",h:1.1010,l:1.0967,c:1.0980},
+      {d:"Nov 23",h:1.1016,l:1.0891,c:1.0914},{d:"Nov 24",h:1.0989,l:1.0906,c:1.0975},{d:"Nov 25",h:1.1001,l:1.0940,c:1.0989},
+      {d:"Nov 26",h:1.0996,l:1.0939,c:1.0944},{d:"Nov 30",h:1.0947,l:1.0870,c:1.0895},{d:"Dec 1",h:1.0932,l:1.0859,c:1.0869,live:true}
     ],
-    refs: [ {p:1.1256,kind:"r"},{p:1.1124,kind:"r"},{p:1.1086,kind:"r"},{p:1.1033,kind:"s"} ]
+    refs: [ {p:1.1124,kind:"r"},{p:1.0947,kind:"r"},{p:1.0859,kind:"s"} ]
   },
 
   technicals: {
-    source: "Computed from IBKR M6E daily bars through Friday's close",
+    source: "Computed from IBKR M6E daily bars through Monday's close",
     rating: "DOWNTREND", tone: "bear",
     summary: "Trend: <strong>DOWN, STRONG</strong> · Momentum: <strong>OVERSOLD</strong>",
-    stats: [["RSI 14","30.9"],["Stoch K/D","3.7 / 18.0"],["CCI 20","−228"],["MACD / sig","−0.0057 / −0.0049"],
-            ["ADX / −DI","34.8 / 27.7"],["EMA 20 / 50","1.1186 / 1.1290"],["SMA 50","1.1323"]],
-    note: "Every trend reading points down. MACD is falling away from its signal, ADX is 34.8, and −DI (27.7) is more than double +DI (12.5). Price is 149 ticks under the 20-day EMA. That stretch, with Stoch K at 3.7, is why a bounce wouldn't be a surprise."
+    stats: [["RSI 14","29.2"],["Stoch K/D","15.5 / 17.9"],["CCI 20","−109"],["MACD / sig","−0.0084 / −0.0077"],
+            ["ADX / −DI","43.0 / 30.6"],["EMA 20 / 50","1.1044 / 1.1183"],["SMA 50","1.1196"]],
+    note: "ADX at 43 confirms a strong trend, and −DI (30.6) is nearly four times +DI (7.8). Price is 174 pips under the 20-day EMA. RSI 29 and Stoch 16 are oversold, which fits a strong downtrend. With payrolls, the Fed and CPI in the next nine days, expect sharp two-way swings around each release."
   },
 
-  bias: "<strong>Bearish below 1.1086.</strong> Hot CPI (0.4% vs 0.3%) and Fed talk of more tightening drove four straight down days, −202 ticks, to a 1.1033 low. A break of <strong class='num'>1.1033</strong> opens 1.1000, then 1.0989 and 1.0959. A daily close above <strong class='num'>1.1086</strong> would signal a bounce. A close above <strong class='num'>1.1124</strong> would mean the breakdown failed.",
+  bias: "<strong>Bearish below 1.0888.</strong> Lower highs since Nov 17 (1.1035, 1.1021, 1.1001, 1.0947, 1.0932) and a new low today after US data beat. A break of <strong class='num'>1.0859</strong> opens 1.0836, 1.0823 and the 1.08 figure. A 1H close back above <strong class='num'>1.0888</strong> would pause the short plan. A reclaim of the 1.0926–1.0932 London highs would turn the 1H chart neutral.",
 
   specsTitle: "Contract — M6E Dec '26",
-  specs: [["Size","€12,500"],["Tick","0.0001 = $1.25"],["ATR (14) $","≈ $93 / contract"],
-          ["Hist. vol (30d)","~5.7% · ~39 ticks/day (Nov 13)"],["52-wk range","1.1033 – 1.2111"],
-          ["Last trade","Mon Dec 14 2026"],["Hours","Sun–Fri 5:00 PM – 4:00 PM CT (6 PM ET open)"]],
+  specs: [["Size","€12,500"],["Tick","0.0001 = $1.25"],["ATR (14) $","≈ $85 / contract"],
+          ["Hist. vol (30d)","~5.6% · ~39 pips/day (Dec 1)"],["Dec → Mar spread","≈ +44 pips (March higher)"],
+          ["Last trade","Mon Dec 14 2026 · roll to Mar '27 by ~Dec 9"],["Hours","Sun–Fri 5:00 PM – 4:00 PM CT (6 PM ET open)"]],
 
-  footer: "Updated Sat Nov 14 2026, market closed · Prices and bars: Interactive Brokers (M6E Dec '26, Friday close) · Technicals computed from IBKR daily bars · Calendar: TradingView · Not investment advice"
+  footer: "Updated ~3:20 PM ET, Tue Dec 1 2026 · Prices and bars: Interactive Brokers (M6E Dec '26) · March quote and 5m times: TradingView · Technicals computed from IBKR daily bars · Not investment advice"
 };
 /* ===================== END DATA — no edits needed below ===================== */
 
