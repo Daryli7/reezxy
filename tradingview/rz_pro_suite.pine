@@ -35,8 +35,12 @@ matchMicro = input.bool(true, "Match mini ↔ micro (NQ↔MNQ, ES↔MES…)", gr
 showRep    = input.bool(true, "Show report stats panel", group = G_REP)
 autoTp     = input.bool(true, "No TP in row → draw TP1/TP2/TP3 at 1R/2R/3R", group = G_REP)
 untagAll   = input.bool(true, "Rows without @timeframe show on every timeframe", group = G_REP)
+focusMode  = input.string("Everything", "Chart focus", options = ["Everything", "Report trades only", "Engine setup only"], group = G_REP, tooltip = "Report trades only hides the engine's setup box, live lines and REV/CONT markers. Engine setup only hides the pasted report drawings (stats still count them).")
+repMax     = input.int(3, "Draw only the latest N report trades (0 = all)", minval = 0, group = G_REP, tooltip = "Open trades are always drawn. The report panel still counts every row.")
+repDays    = input.int(0, "…and only from the last N days (0 = any age)", minval = 0, group = G_REP)
 
 showSig  = input.bool(true, "Show signal markers", group = G_SIG)
+sigOn      = showSig and focusMode != "Report trades only"
 onlyKZ   = input.bool(true, "Only take signals inside killzones", group = G_SIG)
 swingLen = input.int(5, "Swing length (pivot bars)", minval = 2, group = G_SIG)
 sweepLb  = input.int(15, "Bars a sweep stays valid", minval = 2, group = G_SIG)
@@ -403,10 +407,10 @@ if not tOn and kzOK and (revLong or revShort or contLong or contShort)
         if isRev and not goLong
             bearSwBar := na
 
-plotshape(showSig and newLong and newRev, "REV long", shape.triangleup, location.belowbar, C_GRN, text = "REV", textcolor = C_GRN, size = size.tiny)
-plotshape(showSig and newLong and not newRev, "CONT long", shape.triangleup, location.belowbar, color.new(C_GRN, 35), text = "CONT", textcolor = color.new(C_GRN, 35), size = size.tiny)
-plotshape(showSig and newShort and newRev, "REV short", shape.triangledown, location.abovebar, C_RED, text = "REV", textcolor = C_RED, size = size.tiny)
-plotshape(showSig and newShort and not newRev, "CONT short", shape.triangledown, location.abovebar, color.new(C_RED, 35), text = "CONT", textcolor = color.new(C_RED, 35), size = size.tiny)
+plotshape(sigOn and newLong and newRev, "REV long", shape.triangleup, location.belowbar, C_GRN, text = "REV", textcolor = C_GRN, size = size.tiny)
+plotshape(sigOn and newLong and not newRev, "CONT long", shape.triangleup, location.belowbar, color.new(C_GRN, 35), text = "CONT", textcolor = color.new(C_GRN, 35), size = size.tiny)
+plotshape(sigOn and newShort and newRev, "REV short", shape.triangledown, location.abovebar, C_RED, text = "REV", textcolor = C_RED, size = size.tiny)
+plotshape(sigOn and newShort and not newRev, "CONT short", shape.triangledown, location.abovebar, color.new(C_RED, 35), text = "CONT", textcolor = color.new(C_RED, 35), size = size.tiny)
 
 alertcondition(newLong, "RZ long signal", "RZ Pro Suite: LONG signal on {{ticker}} @ {{close}}")
 alertcondition(newShort, "RZ short signal", "RZ Pro Suite: SHORT signal on {{ticker}} @ {{close}}")
@@ -694,7 +698,7 @@ if barstate.islast
         if not na(best)
             suTp3 := best
     float suTp3R = sRisk > 0 ? math.abs(suTp3 - sEnt) / sRisk : na
-    bool drawSetup = showSet and sRisk > 0 and (live or score >= minGrade)
+    bool drawSetup = showSet and focusMode != "Report trades only" and sRisk > 0 and (live or score >= minGrade)
 
     // ── draw key levels
     for x in klLines
@@ -834,7 +838,7 @@ if barstate.islast
     for ln in enLines
         line.delete(ln)
     array.clear(enLines)
-    if tOn and showSig and not drawSetup
+    if tOn and sigOn and not drawSetup
         array.push(enLines, line.new(tBar, tEnt, bar_index + 8, tEnt, color = C_TXT, width = 1))
         array.push(enLines, line.new(tBar, tSL, bar_index + 8, tSL, color = C_RED, style = line.style_dashed))
         for m = 1 to 3
@@ -870,6 +874,31 @@ if barstate.islast
 
     if repOn
         array<string> rows = str.split(repText, "\n")
+        // pre-pass: entry times of the rows for this chart, to keep only the latest N
+        array<int> eTimes = array.new<int>()
+        for row0 in rows
+            string l0 = f_trim(row0)
+            if str.length(l0) == 0 or str.startswith(l0, "#") or str.startswith(l0, "//")
+                continue
+            array<string> g = str.split(l0, ",")
+            if array.size(g) < 7
+                continue
+            if f_dir(array.get(g, 1)) == 0
+                continue
+            string s0 = array.get(g, 0)
+            string tg0 = ""
+            int at0 = str.pos(s0, "@")
+            if not na(at0)
+                tg0 := str.substring(s0, at0 + 1)
+                s0 := str.substring(s0, 0, at0)
+            if f_symMatch(s0) and f_tfMatch(tg0)
+                int te0 = f_parseTime(array.get(g, 3))
+                if not na(te0)
+                    array.push(eTimes, te0)
+        int cutT = na
+        if repMax > 0 and array.size(eTimes) > repMax
+            array.sort(eTimes, order.descending)
+            cutT := array.get(eTimes, repMax - 1)
         for row in rows
             string ln = f_trim(row)
             if str.length(ln) == 0 or str.startswith(ln, "#") or str.startswith(ln, "//")
@@ -932,43 +961,45 @@ if barstate.islast
                     sumR += rr
                     nR += 1
 
-            if tE < firstT
-                nOff += 1
-            // collect targets: from the row, or auto 1R/2R/3R off the stop
-            array<float> tpv = array.new<float>()
-            for tpS in tps
-                float v = str.tonumber(f_trim(tpS))
-                if not na(v)
-                    array.push(tpv, v)
-            bool tpAuto = false
-            if array.size(tpv) == 0 and autoTp and not na(risk) and risk > 0
-                tpAuto := true
-                for m = 1 to 3
-                    array.push(tpv, pE + dr * m * risk)
-            // stop zone + SL tag
-            if not na(pS)
-                array.push(rpBoxes, box.new(left = tE, top = math.max(pE, pS), right = tEnd, bottom = math.min(pE, pS), xloc = xloc.bar_time, bgcolor = color.new(C_RED, 85), border_color = color.new(C_RED, 60)))
-                array.push(rpLabels, label.new(tEnd, pS, "SL " + str.tostring(pS, format.mintick), xloc = xloc.bar_time, style = label.style_label_left, color = color.new(C_RED, 20), textcolor = color.white, size = size.tiny))
-            // target zone + TP lines and tags
-            float tpFar = na
-            if array.size(tpv) > 0
-                for m = 0 to array.size(tpv) - 1
-                    float v = array.get(tpv, m)
-                    tpFar := na(tpFar) ? v : dr == 1 ? math.max(tpFar, v) : math.min(tpFar, v)
-                    array.push(rpLines, line.new(tE, v, tEnd, v, xloc = xloc.bar_time, color = color.new(C_GRN, 20), style = line.style_dotted, width = 2))
-                    string rTxt = not na(risk) and risk > 0 ? "  " + f_signed(dr * (v - pE) / risk, "0.0") + "R" : ""
-                    array.push(rpLabels, label.new(tEnd, v, "TP" + str.tostring(m + 1) + " " + str.tostring(v, format.mintick) + rTxt + (tpAuto ? " (auto)" : ""), xloc = xloc.bar_time, style = label.style_label_left, color = color.new(C_GRN, 25), textcolor = color.white, size = size.tiny))
-            if not na(tpFar)
-                array.push(rpBoxes, box.new(left = tE, top = math.max(pE, tpFar), right = tEnd, bottom = math.min(pE, tpFar), xloc = xloc.bar_time, bgcolor = color.new(C_GRN, 85), border_color = color.new(C_GRN, 60)))
-            // entry line + tag, entry→exit path
-            array.push(rpLines, line.new(tE, pE, tEnd, pE, xloc = xloc.bar_time, color = C_TXT, width = 2))
-            array.push(rpLabels, label.new(tEnd, pE, "ENTRY " + str.tostring(pE, format.mintick), xloc = xloc.bar_time, style = label.style_label_left, color = color.new(C_BG, 10), textcolor = C_TXT, size = size.tiny))
-            array.push(rpLines, line.new(tE, pE, tXd, pXd, xloc = xloc.bar_time, color = col, style = line.style_dashed, width = 2))
+            bool showIt = focusMode != "Engine setup only" and (isOpen or ((na(cutT) or tE >= cutT) and (repDays == 0 or tE >= time - repDays * 86400000)))
+            if showIt
+                if tE < firstT
+                    nOff += 1
+                // collect targets: from the row, or auto 1R/2R/3R off the stop
+                array<float> tpv = array.new<float>()
+                for tpS in tps
+                    float v = str.tonumber(f_trim(tpS))
+                    if not na(v)
+                        array.push(tpv, v)
+                bool tpAuto = false
+                if array.size(tpv) == 0 and autoTp and not na(risk) and risk > 0
+                    tpAuto := true
+                    for m = 1 to 3
+                        array.push(tpv, pE + dr * m * risk)
+                // stop zone + SL tag
+                if not na(pS)
+                    array.push(rpBoxes, box.new(left = tE, top = math.max(pE, pS), right = tEnd, bottom = math.min(pE, pS), xloc = xloc.bar_time, bgcolor = color.new(C_RED, 85), border_color = color.new(C_RED, 60)))
+                    array.push(rpLabels, label.new(tEnd, pS, "SL " + str.tostring(pS, format.mintick), xloc = xloc.bar_time, style = label.style_label_left, color = color.new(C_RED, 20), textcolor = color.white, size = size.tiny))
+                // target zone + TP lines and tags
+                float tpFar = na
+                if array.size(tpv) > 0
+                    for m = 0 to array.size(tpv) - 1
+                        float v = array.get(tpv, m)
+                        tpFar := na(tpFar) ? v : dr == 1 ? math.max(tpFar, v) : math.min(tpFar, v)
+                        array.push(rpLines, line.new(tE, v, tEnd, v, xloc = xloc.bar_time, color = color.new(C_GRN, 20), style = line.style_dotted, width = 2))
+                        string rTxt = not na(risk) and risk > 0 ? "  " + f_signed(dr * (v - pE) / risk, "0.0") + "R" : ""
+                        array.push(rpLabels, label.new(tEnd, v, "TP" + str.tostring(m + 1) + " " + str.tostring(v, format.mintick) + rTxt + (tpAuto ? " (auto)" : ""), xloc = xloc.bar_time, style = label.style_label_left, color = color.new(C_GRN, 25), textcolor = color.white, size = size.tiny))
+                if not na(tpFar)
+                    array.push(rpBoxes, box.new(left = tE, top = math.max(pE, tpFar), right = tEnd, bottom = math.min(pE, tpFar), xloc = xloc.bar_time, bgcolor = color.new(C_GRN, 85), border_color = color.new(C_GRN, 60)))
+                // entry line + tag, entry→exit path
+                array.push(rpLines, line.new(tE, pE, tEnd, pE, xloc = xloc.bar_time, color = C_TXT, width = 2))
+                array.push(rpLabels, label.new(tEnd, pE, "ENTRY " + str.tostring(pE, format.mintick), xloc = xloc.bar_time, style = label.style_label_left, color = color.new(C_BG, 10), textcolor = C_TXT, size = size.tiny))
+                array.push(rpLines, line.new(tE, pE, tXd, pXd, xloc = xloc.bar_time, color = col, style = line.style_dashed, width = 2))
 
-            string eTxt = (dr == 1 ? "▲ LONG " : "▼ SHORT ") + str.tostring(qty, "0.########") + " @ " + str.tostring(pE, format.mintick) + (note != "" ? "\n" + note : "")
-            array.push(rpLabels, label.new(tE, pE, eTxt, xloc = xloc.bar_time, style = dr == 1 ? label.style_label_up : label.style_label_down, color = color.new(dr == 1 ? C_GRN : C_RED, 15), textcolor = color.white, size = size.small))
-            string xTxt = (isOpen ? "OPEN " : "EXIT ") + str.tostring(pXd, format.mintick) + "\n" + f_signed(pts, format.mintick) + " pts · " + f_signed(usd, "#,##0.00") + " USD" + (na(rr) ? "" : " · " + f_r(rr))
-            array.push(rpLabels, label.new(tXd, pXd, xTxt, xloc = xloc.bar_time, style = dr == 1 ? label.style_label_down : label.style_label_up, color = color.new(col, 10), textcolor = color.black, size = size.small))
+                string eTxt = (dr == 1 ? "▲ LONG " : "▼ SHORT ") + str.tostring(qty, "0.########") + " @ " + str.tostring(pE, format.mintick) + (note != "" ? "\n" + note : "")
+                array.push(rpLabels, label.new(tE, pE, eTxt, xloc = xloc.bar_time, style = dr == 1 ? label.style_label_up : label.style_label_down, color = color.new(dr == 1 ? C_GRN : C_RED, 15), textcolor = color.white, size = size.small))
+                string xTxt = (isOpen ? "OPEN " : "EXIT ") + str.tostring(pXd, format.mintick) + "\n" + f_signed(pts, format.mintick) + " pts · " + f_signed(usd, "#,##0.00") + " USD" + (na(rr) ? "" : " · " + f_r(rr))
+                array.push(rpLabels, label.new(tXd, pXd, xTxt, xloc = xloc.bar_time, style = dr == 1 ? label.style_label_down : label.style_label_up, color = color.new(col, 10), textcolor = color.black, size = size.small))
 
             array.push(logT, str.format_time(tE, "MM-dd HH:mm", repTz) + (dr == 1 ? " ▲" : " ▼"))
             array.push(logV, isOpen ? "open " + f_signed(usd, "#,##0") : na(rr) ? f_signed(usd, "#,##0") + " USD" : f_r(rr) + " · " + f_signed(usd, "#,##0"))
