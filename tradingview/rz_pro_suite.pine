@@ -67,6 +67,7 @@ lvlBack  = input.int(60, "Level line length back (bars)", minval = 5, group = G_
 showSet  = input.bool(true, "Draw trade setup (entry / SL / TP1-3)", group = G_LV)
 minGrade = input.int(5, "Only draw setup when checklist score ≥", minval = 0, maxval = 8, group = G_LV)
 setLen   = input.int(25, "Setup box width (bars)", minval = 5, group = G_LV)
+setExp   = input.int(48, "Setup expires after N bars (if not stopped / TP3)", minval = 5, group = G_LV)
 
 showStats = input.bool(true, "Signal / killzone stats", inline = "s", group = G_UI)
 statsPos  = input.string("Top Right", "", options = ["Top Left", "Top Center", "Top Right", "Middle Left", "Middle Right", "Bottom Left", "Bottom Center", "Bottom Right"], inline = "s", group = G_UI)
@@ -437,6 +438,116 @@ f_sessLevels(string sess) =>
 [lonH, lonL]   = f_sessLevels(kzLon)
 [nyamH, nyamL] = f_sessLevels("0930-1200")
 
+//──────────────────────────────── SETUP GRADE (every bar) + LOCKED SETUP (fixed once it appears)
+gDir0 = htfB != 0 ? htfB : tfBias
+gD    = gDir0 != 0 ? gDir0 : (close >= open ? 1 : -1)
+array<float>  gLv = array.from(pdh, pdl, asiaH, asiaL, lonH, lonL, nyamH, nyamL)
+array<string> gNm = array.from("PDH", "PDL", "Asia H", "Asia L", "London H", "London L", "NY AM H", "NY AM L")
+for gv in bslArr
+    array.push(gLv, gv)
+    array.push(gNm, "BSL")
+for gv in sslArr
+    array.push(gLv, gv)
+    array.push(gNm, "SSL")
+float gNear = na
+for gi = 0 to array.size(gLv) - 1
+    float gp = array.get(gLv, gi)
+    if not na(gp) and (gDir0 == 0 or (gp > close ? 1 : -1) == gDir0)
+        float gdist = math.abs(gp - close)
+        gNear := na(gNear) ? gdist : math.min(gNear, gdist)
+gEstRisk = math.max(gD == 1 ? close - swLo : swHi - close, atr * 0.25)
+gC1 = gD == 1 ? nz(bsBullSw, 9999) <= 30 : nz(bsBearSw, 9999) <= 30
+gC2 = gD == 1 ? nz(bsBullPda, 9999) <= 10 : nz(bsBearPda, 9999) <= 10
+gC3 = gD == 1 ? nz(bsCisdBull, 9999) <= 10 : nz(bsCisdBear, 9999) <= 10
+gC4 = gD == 1 ? drPct < 50 : drPct > 50
+gC5 = htfB == gD
+gC6 = timeOK
+gC7 = gD == 1 ? nz(bsBullSmt, 9999) <= 15 : nz(bsBearSmt, 9999) <= 15
+gC8 = not na(gNear) and gNear >= 2 * gEstRisk
+gScore = (gC1 ? 1 : 0) + (gC2 ? 1 : 0) + (gC3 ? 1 : 0) + (gC4 ? 1 : 0) + (gC5 ? 1 : 0) + (gC6 ? 1 : 0) + (gC7 ? 1 : 0) + (gC8 ? 1 : 0)
+
+f_grade(int sc) => sc >= 8 ? "A+" : sc == 7 ? "A" : sc == 6 ? "B" : sc == 5 ? "C" : sc == 4 ? "D" : "F"
+
+var bool   lkOn    = false
+var int    lkDir   = 0
+var float  lkEnt   = na
+var float  lkSL    = na
+var float  lkTp3   = na
+var string lkTp3N  = "3R"
+var string lkHow   = ""
+var string lkType  = ""
+var int    lkBar   = na
+var int    lkTime  = na
+var int    lkScore = 0
+var int    lkEnd   = -1
+
+// decided only on CLOSED bars, so the levels never move with live price
+if barstate.isconfirmed
+    if lkOn
+        bool lkHitSL = lkDir == 1 ? low <= lkSL : high >= lkSL
+        bool lkHitT3 = lkDir == 1 ? high >= lkTp3 : low <= lkTp3
+        bool lkFlip  = gDir0 != 0 and gDir0 != lkDir
+        if lkHitSL or lkHitT3 or lkFlip or bar_index - lkBar >= setExp
+            lkOn  := false
+            lkEnd := bar_index
+    if not lkOn and bar_index > lkEnd and gScore >= minGrade
+        float nEnt = close
+        float nSL  = na
+        string nHow = "Market"
+        if gD == 1
+            float pT = na
+            float pB = na
+            if not na(bFvgTop) and bFvgTop < close
+                pT := bFvgTop
+                pB := bFvgBot
+            if not na(hBT) and hBT < close and (na(pT) or hBT > pT)
+                pT := hBT
+                pB := hBB
+            if not na(pT) and close - pT <= 2 * atr
+                nEnt := pT
+                nSL  := math.min(pB, nEnt - 0.25 * atr) - 0.1 * atr
+                nHow := "Limit @ FVG"
+            else
+                nSL := math.min(swLo, close - 0.25 * atr) - 0.1 * atr
+        else
+            float pB = na
+            float pT = na
+            if not na(sFvgBot) and sFvgBot > close
+                pB := sFvgBot
+                pT := sFvgTop
+            if not na(hSB) and hSB > close and (na(pB) or hSB < pB)
+                pB := hSB
+                pT := hST
+            if not na(pB) and pB - close <= 2 * atr
+                nEnt := pB
+                nSL  := math.max(pT, nEnt + 0.25 * atr) + 0.1 * atr
+                nHow := "Limit @ FVG"
+            else
+                nSL := math.max(swHi, close + 0.25 * atr) + 0.1 * atr
+        float nRisk = math.abs(nEnt - nSL)
+        if nRisk > 0
+            float nTp3 = nEnt + 3 * gD * nRisk
+            string nTp3N = "3R"
+            float best = na
+            for gj = 0 to array.size(gLv) - 1
+                float lv = array.get(gLv, gj)
+                if not na(lv) and gD * (lv - nEnt) >= 2 * nRisk and (na(best) or math.abs(lv - nEnt) < math.abs(best - nEnt))
+                    best  := lv
+                    nTp3N := array.get(gNm, gj)
+            if not na(best)
+                nTp3 := best
+            lkOn    := true
+            lkDir   := gD
+            lkEnt   := nEnt
+            lkSL    := nSL
+            lkTp3   := nTp3
+            lkTp3N  := nTp3N
+            lkHow   := nHow
+            lkType  := htfB != 0 and tfBias == htfB ? "Continuation" : "Reversal"
+            lkBar   := bar_index
+            lkTime  := time
+            lkScore := gScore
+
 //──────────────────────────────── REPORT PARSING HELPERS
 f_trim(string s) =>
     string r = s
@@ -621,84 +732,36 @@ if barstate.islast
                 f_cell(tDol, 2, r + 1, "", C_TXT, C_BG, R)
 
     // ── Pro Suite checklist (always computed: it drives the setup drawing too)
-    int d = dir != 0 ? dir : (close >= open ? 1 : -1)
-    float estRisk = math.max(d == 1 ? close - swLo : swHi - close, atr * 0.25)
-    bool c1 = d == 1 ? nz(bsBullSw, 9999) <= 30 : nz(bsBearSw, 9999) <= 30
-    bool c2 = d == 1 ? nz(bsBullPda, 9999) <= 10 : nz(bsBearPda, 9999) <= 10
-    bool c3 = d == 1 ? nz(bsCisdBull, 9999) <= 10 : nz(bsCisdBear, 9999) <= 10
-    bool c4 = d == 1 ? drPct < 50 : drPct > 50
-    bool c5 = htfB == d
-    bool c6 = timeOK
-    bool c7 = d == 1 ? nz(bsBullSmt, 9999) <= 15 : nz(bsBearSmt, 9999) <= 15
-    bool c8 = not na(nearestDol) and nearestDol >= 2 * estRisk
-    int score = (c1 ? 1 : 0) + (c2 ? 1 : 0) + (c3 ? 1 : 0) + (c4 ? 1 : 0) + (c5 ? 1 : 0) + (c6 ? 1 : 0) + (c7 ? 1 : 0) + (c8 ? 1 : 0)
+    int d = gD
+    bool c1 = gC1
+    bool c2 = gC2
+    bool c3 = gC3
+    bool c4 = gC4
+    bool c5 = gC5
+    bool c6 = gC6
+    bool c7 = gC7
+    bool c8 = gC8
+    int score = gScore
     string grade = score >= 8 ? "A+" : score == 7 ? "A" : score == 6 ? "B" : score == 5 ? "C" : score == 4 ? "D" : "F"
     color gCol = score >= 7 ? C_GRN : score >= 5 ? C_YEL : C_RED
     string setupType = htfB != 0 and tfBias == htfB ? "Continuation" : "Reversal"
     string htfLbl = "HTF Bias (" + f_tfLbl(htfTf) + ")"
 
-    // ── Trade setup: live engine trade, otherwise the projected setup in the bias direction
-    bool  live  = tOn
-    int   sDir  = live ? tDir : d
-    float sEnt  = na
-    float sSL   = na
-    string sHow = ""
-    if live
-        sEnt := tEnt
-        sSL  := tSL
-        sHow := "LIVE " + (tTyp == 0 ? "REV" : "CONT")
-    else if sDir == 1
-        // best long entry: nearest bullish FVG (chart or HTF) below price, else market
-        float pdaTop = na
-        float pdaBot = na
-        if not na(bFvgTop) and bFvgTop < close
-            pdaTop := bFvgTop
-            pdaBot := bFvgBot
-        if not na(hBT) and hBT < close and (na(pdaTop) or hBT > pdaTop)
-            pdaTop := hBT
-            pdaBot := hBB
-        if not na(pdaTop) and close - pdaTop <= 2 * atr
-            sEnt := pdaTop
-            sSL  := math.min(pdaBot, sEnt - 0.25 * atr) - 0.1 * atr
-            sHow := "Limit @ FVG"
-        else
-            sEnt := close
-            sSL  := math.min(swLo, close - 0.25 * atr) - 0.1 * atr
-            sHow := "Market"
-    else
-        float pdaBot = na
-        float pdaTop = na
-        if not na(sFvgBot) and sFvgBot > close
-            pdaBot := sFvgBot
-            pdaTop := sFvgTop
-        if not na(hSB) and hSB > close and (na(pdaBot) or hSB < pdaBot)
-            pdaBot := hSB
-            pdaTop := hST
-        if not na(pdaBot) and pdaBot - close <= 2 * atr
-            sEnt := pdaBot
-            sSL  := math.max(pdaTop, sEnt + 0.25 * atr) + 0.1 * atr
-            sHow := "Limit @ FVG"
-        else
-            sEnt := close
-            sSL  := math.max(swHi, close + 0.25 * atr) + 0.1 * atr
-            sHow := "Market"
-    float sRisk = math.abs(sEnt - sSL)
-    float suTp1  = sEnt + sDir * sRisk
-    float suTp2  = sEnt + 2 * sDir * sRisk
-    float suTp3  = sEnt + 3 * sDir * sRisk
-    string tp3Name = "3R"
-    // TP3 = nearest DOL beyond 2R in the trade direction (if any)
-    if array.size(dPrice) > 0 and sRisk > 0
-        float best = na
-        for i = 0 to array.size(dPrice) - 1
-            float p = array.get(dPrice, i)
-            if sDir * (p - sEnt) >= 2 * sRisk and (na(best) or math.abs(p - sEnt) < math.abs(best - sEnt))
-                best := p
-                tp3Name := array.get(dNames, i)
-        if not na(best)
-            suTp3 := best
-    float suTp3R = sRisk > 0 ? math.abs(suTp3 - sEnt) / sRisk : na
-    bool drawSetup = showSet and focusMode != "Report trades only" and sRisk > 0 and (live or score >= minGrade)
+    // ── Trade setup: live engine trade, otherwise the LOCKED setup (fixed once it appears)
+    bool   live    = tOn
+    bool   hasSet  = live or lkOn
+    int    sDir    = live ? tDir : lkDir
+    float  sEnt    = live ? tEnt : lkEnt
+    float  sSL     = live ? tSL : lkSL
+    string sHow    = live ? "LIVE " + (tTyp == 0 ? "REV" : "CONT") : lkHow
+    float  sRisk   = hasSet ? math.abs(sEnt - sSL) : 0.0
+    float  suTp1   = sEnt + sDir * sRisk
+    float  suTp2   = sEnt + 2 * sDir * sRisk
+    float  suTp3   = live ? sEnt + 3 * sDir * sRisk : lkTp3
+    string tp3Name = live ? "3R" : lkTp3N
+    float  suTp3R  = sRisk > 0 ? math.abs(suTp3 - sEnt) / sRisk : na
+    int    setSc   = live ? score : lkScore
+    bool drawSetup = showSet and focusMode != "Report trades only" and hasSet and sRisk > 0
 
     // ── draw key levels
     for x in klLines
@@ -742,8 +805,8 @@ if barstate.islast
         label.delete(x)
     array.clear(suLabels)
     if drawSetup
-        int x1 = live ? tBar : bar_index + 2
-        int x2 = bar_index + 2 + setLen
+        int x1 = live ? tBar : lkBar
+        int x2 = math.max(x1 + setLen, bar_index + 5)
         float usdR = sRisk * syminfo.pointvalue
         color dc = sDir == 1 ? C_GRN : C_RED
         array.push(suBoxes, box.new(x1, math.max(sEnt, sSL), x2, math.min(sEnt, sSL), bgcolor = color.new(C_RED, 82), border_color = color.new(C_RED, 50)))
@@ -751,7 +814,7 @@ if barstate.islast
         array.push(suLines, line.new(x1, sEnt, x2, sEnt, color = C_TXT, width = 2))
         array.push(suLines, line.new(x1, suTp1, x2, suTp1, color = color.new(C_GRN, 20), style = line.style_dotted))
         array.push(suLines, line.new(x1, suTp2, x2, suTp2, color = color.new(C_GRN, 20), style = line.style_dotted))
-        string hdr = (sDir == 1 ? "▲ LONG SETUP" : "▼ SHORT SETUP") + " · " + grade + " " + str.tostring(score) + "/8 · " + (live ? sHow : setupType)
+        string hdr = (sDir == 1 ? "▲ LONG SETUP" : "▼ SHORT SETUP") + " · " + f_grade(setSc) + " " + str.tostring(setSc) + "/8 · " + (live ? sHow : lkType + " · since " + str.format_time(lkTime, "HH:mm", kzTz))
         float hdrY = sDir == 1 ? math.max(suTp3, sEnt) : math.min(suTp3, sEnt)
         array.push(suLabels, label.new(x1, hdrY, hdr, style = sDir == 1 ? label.style_label_lower_left : label.style_label_upper_left, color = color.new(dc, 15), textcolor = color.white, size = size.small))
         array.push(suLabels, label.new(x2, sEnt, "ENTRY " + str.tostring(sEnt, format.mintick) + (live ? "" : " (" + sHow + ")"), style = label.style_label_left, color = color.new(C_BG, 20), textcolor = C_TXT, size = size.small))
@@ -777,7 +840,7 @@ if barstate.islast
             bool ok = array.get(cv, i)
             f_cell(tPro, 0, 5 + i, array.get(cl, i), C_MUT, C_BG, L)
             f_cell(tPro, 1, 5 + i, ok ? "✓" : "✗", ok ? C_GRN : C_RED, C_BG, C)
-        bool showLv = sRisk > 0 and (live or score >= minGrade)
+        bool showLv = hasSet and sRisk > 0
         f_cell(tPro, 0, 13, "TRADE SETUP", C_TXT, C_HDRP, L)
         f_cell(tPro, 1, 13, live ? sHow : showLv ? (sDir == 1 ? "LONG · " : "SHORT · ") + sHow : "Wait — grade < " + str.tostring(minGrade) + "/8", live ? C_YEL : showLv ? (sDir == 1 ? C_GRN : C_RED) : C_MUT, C_HDRP, C)
         f_cell(tPro, 0, 14, "Entry", C_MUT, C_BG, L)

@@ -45,6 +45,7 @@ When you ask Claude for a trade report, ask for it "in RZ report format" and you
 - **Direction:** the HTF bias. If the HTF bias is neutral, the current-timeframe structure is used instead.
 - **Entry:** a limit at the nearest fresh FVG (on the chart timeframe or the HTF) if it's within 2 ATR of price. Otherwise the entry is at market.
 - **Stop:** beyond the FVG for a limit entry. For a market entry, beyond the recent swing.
+- **Fixed levels:** the setup is decided on a closed candle and then stays where it is. It does not follow price. It is cleared when its stop or TP3 is hit, when the bias flips, or after *Setup expires after N bars* (48 by default). The setup label shows the time it appeared.
 - **When it's drawn:** only when the checklist scores at least *Only draw setup when checklist score ≥* (5/8 by default). Below that, the panel says "Wait". When the signal engine is in a trade, the setup shows that live trade instead.
 - All of these settings are under **⑤ Key Levels & Trade Setup**.
 
